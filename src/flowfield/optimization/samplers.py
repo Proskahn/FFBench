@@ -17,6 +17,7 @@ class Sampler(ABC):
     complete_generations/partial_generation_evaluations in diagnostics; a serial
     request then need not represent a complete algorithm generation.
     """
+
     generation = None
     stop_reason = None
     manages_generations = False

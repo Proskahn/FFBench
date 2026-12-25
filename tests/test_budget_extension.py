@@ -16,7 +16,7 @@ from test_optimization import CountingProblem, DiscreteProblem
 from test_p003_optimizer_repair import RepairProblem
 
 
-AVAILABLE = all(importlib.util.find_spec(name) for name in ('cma', 'numpy', 'scipy', 'sklearn'))
+AVAILABLE = all(importlib.util.find_spec(name) for name in ('cma', 'numpy', 'scipy'))
 
 
 class TradeoffProblem(RepairProblem):
@@ -61,6 +61,8 @@ class BudgetExtensionTests(unittest.TestCase):
             if method in ('scbo','qnei','furbo','alcmaes','sres'):
                 continue  # Explicit-constraint replay is covered by test_constrained.
             with self.subTest(method=method):
+                if method in ('bo', 'turbo', 'qlognehvi', 'qlognparego') and not importlib.util.find_spec('botorch'):
+                    self.skipTest('optional BoTorch dependencies unavailable')
                 folder, reference_folder = self.root/method, self.root/(method+'-reference')
                 first, after, reference = TradeoffProblem(), TradeoffProblem(), TradeoffProblem()
                 self.run_problem(first, folder, method=method)

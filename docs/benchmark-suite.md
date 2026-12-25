@@ -830,6 +830,80 @@ plotting consume saved traces; they do not call the problem again. Comparisons
 remain restricted to matching objective identities and dimensions unless an
 existing explicit analysis override is used.
 
+### Vanilla Bayesian optimization (BO)
+
+Use `bo` to minimize a scalar objective over continuous variables. The
+[sampler](../src/flowfield/optimization/bo.py) fits a BoTorch `SingleTaskGP`
+to all observations and ranks candidates by log expected improvement
+(`LogExpectedImprovement`). Each `ask()` proposes one design. Pass its
+evaluation to `tell()` before requesting another design.
+
+```bash
+python -m pip install -e '.[bo]'
+flowfield optimize --problem P000 --optimizer bo --budget 20 --seed 42 \
+  --bo-initial-points 5 --bo-candidates 2048 --output runs/p000-bo-42
+
+# After an interruption, continue with the original budget.
+flowfield optimize --resume --output runs/p000-bo-42
+```
+
+The example shows the default settings. Initialization counts the baseline
+and four Latin hypercube points. Each subsequent step starts with 2,048
+random candidates. In up to 20 dimensions, BoTorch refines the five best
+starts with `optimize_acqf`. In higher dimensions the search uses the pool
+alone. Problem-specific repair runs before scoring. The GP uses an isotropic
+Matérn-5/2 kernel and a fixed noise variance of `1e-8`. The improvement
+threshold is 0.01 in standardized objective units. Python callers can set
+`bo_initial_points` and `bo_candidates` in `optimize(problem, optimizer='bo', ...)`.
+
+With the same settings and dependency versions, `--resume` reproduces the
+proposal sequence from the journal without repeating completed evaluations.
+Add `--extend-budget 30` to raise the total budget to 30. New runs use
+revision `3-botorch-logei`. To resume a scikit-learn revision `2` journal,
+use the original optimizer revision and environment.
+
+### Trust-region Bayesian optimization (TuRBO-1)
+
+Use `turbo` to search within an adaptive trust region. Both `.[turbo]` and
+`.[bo]` install BoTorch 0.16.1.
+
+```bash
+python -m pip install -e '.[turbo]'
+flowfield optimize --problem P000 --optimizer turbo --budget 20 --seed 42 \
+  --output runs/p000-turbo-42
+flowfield optimize --resume --extend-budget 30 --output runs/p000-turbo-42
+```
+
+The [sampler](../src/flowfield/optimization/turbo.py) starts with five
+evaluations by default (`--turbo-initial-points`), including the baseline.
+It then fits a local BoTorch `SingleTaskGP` and uses `MaxPosteriorSampling` to
+choose one design from a pool of 512 candidates (`--turbo-candidates`).
+The runner calls `initialize(x, result)` once with the evaluated baseline.
+Each `ask()` returns a batch of one design. Call `tell(designs, results)` with
+the matching batch before asking again. When the trust region restarts, the
+sampler draws fresh initial designs and clears the local training data.
+The journal and global best span all regions.
+
+After an interruption, `flowfield optimize --resume --output runs/p000-turbo-42`
+replays the seeded proposals and saved observations without repeating completed
+evaluations. The example above extends the total budget to 30. Replay requires
+compatible settings and dependency versions. New runs use optimizer revision
+`3-botorch-ts`. To continue a scikit-learn revision `2` journal with the same
+proposal sequence, use the original optimizer revision and environment.
+
+### Test BO and TuRBO without CFD
+
+The [shared pytest suite](../tests/test_bo.py) exercises both optimizers
+without running OpenFOAM. The main test minimizes a quadratic with a known
+minimum of −1 at `(-2, 25)` using four initial designs and four model-guided
+proposals. Resume tests compare the API and CLI runs with the same seeded
+ask/tell sequence. Pytest keeps the journals in temporary directories.
+
+```bash
+python -m pip install -e '.[test,bo,turbo]'
+python -m pytest -q tests/test_bo.py
+```
+
 ### Particle Swarm Optimization (PSO)
 
 Select `--optimizer pso` for continuous scalar minimization with a synchronous

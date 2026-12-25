@@ -4,4 +4,4 @@ from .sampler import SCBOSampler
 from .settings import scbo_settings
 from .state import SCBOState
 
-__all__ = ['SCBOSampler', 'SCBOState', 'scbo_settings']
+__all__ = ["SCBOSampler", "SCBOState", "scbo_settings"]
